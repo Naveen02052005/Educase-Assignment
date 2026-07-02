@@ -228,7 +228,7 @@ http://localhost:3000
 For Deployment:
 
 ```text
-https://your-deployed-api-url
+[https://your-deployed-api-url](https://educase-assignment-zmj0.onrender.com/)
 ```
 
 ## Sample Response
