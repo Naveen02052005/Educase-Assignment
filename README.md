@@ -1,133 +1,252 @@
 # GitHub Profile Analyzer
 
-A backend service that fetches a public GitHub profile via the GitHub REST API, computes useful insights about it, and stores the results in MySQL.
+## Overview
+
+GitHub Profile Analyzer is a backend REST API built using **Node.js**, **Express.js**, and **MySQL**. It uses the GitHub Public API to fetch information about a GitHub user, generates useful insights from the profile and repositories, and stores the analyzed data in a MySQL database.
 
 ## Tech Stack
 
-- Node.js + Express.js
-- MySQL (via `mysql2`)
-- GitHub REST API (via `axios`)
+* Node.js
+* Express.js
+* MySQL (`mysql2`)
+* GitHub REST API
+* Axios
 
 ## Features
 
-- `POST /api/profiles/:username` — fetches the profile + all public repos from GitHub, computes insights, and upserts them into MySQL.
-- `GET /api/profiles` — paginated list of every profile analyzed so far (`?page`, `?limit`, `?sortBy`).
-- `GET /api/profiles/:username` — the stored analysis for one profile, including its top repos.
+* Analyze any public GitHub profile using the username.
+* Fetch profile details and public repositories from the GitHub API.
+* Calculate useful profile insights.
+* Store the analyzed data in MySQL.
+* Update existing records when the same user is analyzed again.
+* Retrieve all analyzed profiles.
+* Retrieve analysis for a specific GitHub user.
 
-### Insights computed (beyond the basics)
+## Insights Generated
 
-Along with the obvious counters (public repos, followers, following, public gists), the service also derives:
+The application stores the following information:
 
-- **Total stars / forks** across all public repos
-- **Average stars per repo**
-- **Most used language** and a full language breakdown (repo count per language)
-- **Top 5 repos by stars** (name, URL, description, stars, forks, language) — stored in a separate `profile_top_repos` table
-- **Account age in days**
-- **Recently active flag** — whether any repo was pushed to in the last 90 days
+* Name
+* Username
+* Avatar URL
+* Bio
+* Company
+* Location
+* Blog
+* Email
+* Twitter Username
+* GitHub Profile URL
+* Public Repository Count
+* Public Gists
+* Followers
+* Following
+* Total Stars
+* Total Forks
+* Average Stars per Repository
+* Most Used Programming Language
+* Language Breakdown
+* Top 5 Repositories
+* Account Creation Date
+* Account Age (Days)
+* Recently Active Status
+* Last Analysis Time
 
 ## Project Structure
 
-```
+```text
 src/
-  config/db.js              MySQL pool + auto table creation
-  services/githubService.js GitHub API client (profile + paginated repos)
-  services/profileService.js Orchestration + DB persistence (upsert/list/get)
-  utils/insights.js         Pure functions that compute insights from raw data
-  controllers/profileController.js  Request/response handling
-  routes/profileRoutes.js   Route definitions
-  app.js                    Express app config
-  index.js                  Entry point
-schema.sql                  DB schema (also auto-applied on first run)
-postman_collection.json     Ready-to-import Postman collection
+├── config/
+│   └── db.js
+├── controllers/
+│   └── profileController.js
+├── routes/
+│   └── profileRoutes.js
+├── services/
+│   ├── githubService.js
+│   └── profileService.js
+├── utils/
+│   └── insights.js
+├── app.js
+└── index.js
+
+schema.sql
+postman_collection.json
+README.md
+package.json
 ```
 
-## Setup
+## Installation
 
-### 1. Prerequisites
-- Node.js 18+
-- A running MySQL server (local or hosted, e.g. PlanetScale, Railway, RDS)
+### 1. Clone the repository
+
+```bash
+git clone <your-github-repository-url>
+cd github-profile-analyzer
+```
 
 ### 2. Install dependencies
+
 ```bash
 npm install
 ```
 
-### 3. Configure environment
-Copy the example env file and fill in your MySQL credentials:
-```bash
-cp .env.example .env
-```
+### 3. Create a `.env` file
 
-```
+Create a `.env` file in the project root and add the following values:
+
+```env
 PORT=3000
+
 DB_HOST=localhost
 DB_PORT=3306
 DB_USER=root
-DB_PASSWORD=your_password
+DB_PASSWORD=your_mysql_password
 DB_NAME=github_analyzer
-GITHUB_TOKEN=            # optional, raises GitHub rate limit from 60/hr to 5000/hr
+
+GITHUB_TOKEN=your_github_personal_access_token
 ```
 
-To create a `GITHUB_TOKEN`: GitHub → Settings → Developer settings → Personal access tokens → Generate new token (classic). No scopes are required since this only reads public data.
+## Database Setup
 
-### 4. Create the database
-The app auto-creates the required tables on startup, but you can also apply the schema manually:
-```bash
-mysql -u root -p < schema.sql
+Create a MySQL database.
+
+Example:
+
+```sql
+CREATE DATABASE github_analyzer;
 ```
 
-### 5. Run the server
+Import the database schema using the provided `schema.sql` file.
+
+## Run the Project
+
 ```bash
 npm start
-# or, for auto-reload during development
-npm run dev
 ```
 
-The API will be live at `http://localhost:3000`.
+The server will start at:
 
-## API Reference
-
-### `POST /api/profiles/:username`
-Fetches `username` from GitHub, computes insights, and stores/updates the row in MySQL.
-
-```bash
-curl -X POST http://localhost:3000/api/profiles/torvalds
+```text
+http://localhost:3000
 ```
 
-### `GET /api/profiles`
-Lists all analyzed profiles.
+## API Endpoints
 
-Query params:
-| Param | Default | Notes |
-|---|---|---|
-| `page` | 1 | |
-| `limit` | 20 | |
-| `sortBy` | `last_analyzed_at` | one of `last_analyzed_at`, `followers`, `public_repos`, `total_stars`, `created_at` |
+### 1. Analyze a GitHub Profile
 
-```bash
-curl "http://localhost:3000/api/profiles?page=1&limit=10&sortBy=followers"
+**POST**
+
+```text
+/api/profiles/:username
 ```
 
-### `GET /api/profiles/:username`
-Returns the stored analysis (including top repos) for one profile. Returns `404` if it hasn't been analyzed yet.
+Example:
 
-```bash
-curl http://localhost:3000/api/profiles/torvalds
+```text
+POST http://localhost:3000/api/profiles/octocat
 ```
 
-## Database Schema
+This endpoint:
 
-See `schema.sql`. Two tables:
-- `profiles` — one row per analyzed GitHub user, with raw counters + derived insights (`language_breakdown` stored as JSON).
-- `profile_top_repos` — up to 5 top-starred repos per profile, foreign-keyed to `profiles` with `ON DELETE CASCADE`.
+* Fetches the GitHub profile.
+* Calculates profile insights.
+* Stores or updates the analysis in MySQL.
+* Returns the analyzed profile.
 
-## Deployment Notes
+---
 
-This service is stateless aside from MySQL, so it deploys cleanly to Render, Railway, Fly.io, or a plain VPS:
-1. Provision a MySQL instance (Railway/PlanetScale/RDS all work).
-2. Set the env vars from `.env.example` in your host's dashboard.
-3. Set the start command to `npm start`.
-4. Once deployed, the tables are created automatically on first boot.
+### 2. Get All Analyzed Profiles
+
+**GET**
+
+```text
+/api/profiles
+```
+
+Example:
+
+```text
+GET http://localhost:3000/api/profiles
+```
+
+Supports optional query parameters:
+
+| Parameter | Description       |
+| --------- | ----------------- |
+| page      | Page number       |
+| limit     | Number of records |
+| sortBy    | Sorting field     |
+
+Example:
+
+```text
+GET http://localhost:3000/api/profiles?page=1&limit=10&sortBy=followers
+```
+
+---
+
+### 3. Get a Single Profile
+
+**GET**
+
+```text
+/api/profiles/:username
+```
+
+Example:
+
+```text
+GET http://localhost:3000/api/profiles/octocat
+```
+
+Returns the stored analysis for the given GitHub username.
+
+## Database
+
+The project uses two tables.
+
+### profiles
+
+Stores the GitHub profile information along with all calculated insights.
+
+### profile_top_repos
+
+Stores the Top 5 repositories for every analyzed profile.
 
 ## Postman Collection
-Import `postman_collection.json` into Postman. It includes a `baseUrl` variable — point it at `http://localhost:3000` locally or your deployed URL in production.
+
+Import the provided `postman_collection.json` file into Postman.
+
+Update the `baseUrl` variable according to your environment.
+
+For Local Development:
+
+```text
+http://localhost:3000
+```
+
+For Deployment:
+
+```text
+https://your-deployed-api-url
+```
+
+## Sample Response
+
+```json
+{
+  "success": true,
+  "data": {
+    "username": "octocat",
+    "followers": 23138,
+    "public_repos": 8,
+    "total_stars": 21644,
+    "total_forks": 165273,
+    "most_used_language": "HTML"
+  }
+}
+```
+
+## Author
+
+Merugu Naveen
